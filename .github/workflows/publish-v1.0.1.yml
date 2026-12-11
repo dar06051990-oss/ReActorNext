@@ -1,0 +1,48 @@
+name: Publish ReActorNext v1.0.1
+on:
+  push:
+    branches: [main]
+    paths: [ReActorNext-v1.0.1.zip]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-v1.0.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=ReActorNext-v1.0.1.zip
+          echo "13b7c6142a774a7fa9acfcfd71710f35afd2a569a0f65a708c4b06125882390e  $archive" | sha256sum -c -
+          cp "$archive" "$RUNNER_TEMP/$archive"
+          python - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile("ReActorNext-v1.0.1.zip") as z:
+              for item in z.infolist():
+                  p = PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts or ".git" in p.parts or ".github" in p.parts or "\\" in item.filename:
+                      raise ValueError(f"Unsafe archive entry: {item.filename}")
+              if z.testzip() is not None:
+                  raise ValueError("Invalid archive")
+              z.extractall(".")
+          PY
+      - name: Commit extension source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm ReActorNext-v1.0.1.zip
+          git add -A
+          git commit -m "Publish ReActorNext v1.0.1"
+          git push origin HEAD:main
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.1 "$RUNNER_TEMP/ReActorNext-v1.0.1.zip" --target "$(git rev-parse HEAD)" --title "ReActorNext v1.0.1" --notes "Initial public release. Forge Neo support, on-demand model downloads, GFPGAN and CodeFormer restoration, non-mmap legacy checkpoint loading, and silent dependency checks on healthy startups. Original upstream license retained."
