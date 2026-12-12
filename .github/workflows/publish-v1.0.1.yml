@@ -2,7 +2,9 @@ name: Publish ReActorNext v1.0.1
 on:
   push:
     branches: [main]
-    paths: [ReActorNext-v1.0.1.zip]
+    paths:
+      - 'ReActorNext-v1.0.1*.zip'
+      - '.github/workflows/publish-v1.0.1.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,13 +20,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive=ReActorNext-v1.0.1.zip
+          shopt -s nullglob
+          archives=(ReActorNext-v1.0.1*.zip)
+          if [[ ${#archives[@]} -ne 1 ]]; then
+            echo "Expected exactly one v1.0.1 archive" >&2
+            exit 1
+          fi
+          archive="${archives[0]}"
           echo "13b7c6142a774a7fa9acfcfd71710f35afd2a569a0f65a708c4b06125882390e  $archive" | sha256sum -c -
-          cp "$archive" "$RUNNER_TEMP/$archive"
+          cp "$archive" "$RUNNER_TEMP/ReActorNext-v1.0.1.zip"
           python - <<'PY'
           import zipfile
+          import os
           from pathlib import PurePosixPath
-          with zipfile.ZipFile("ReActorNext-v1.0.1.zip") as z:
+          with zipfile.ZipFile(os.path.join(os.environ["RUNNER_TEMP"], "ReActorNext-v1.0.1.zip")) as z:
               for item in z.infolist():
                   p = PurePosixPath(item.filename)
                   if p.is_absolute() or ".." in p.parts or ".git" in p.parts or ".github" in p.parts or "\\" in item.filename:
@@ -37,7 +46,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm ReActorNext-v1.0.1.zip
+          git rm -- 'ReActorNext-v1.0.1*.zip'
           git add -A
           git commit -m "Publish ReActorNext v1.0.1"
           git push origin HEAD:main
