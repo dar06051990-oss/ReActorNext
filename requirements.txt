@@ -1,0 +1,9 @@
+# Managed by install.py (ONNX Runtime depends on CUDA).
+albumentations>=1.4.4
+onnx>=1.20.1
+insightface
+spandrel
+spandrel-extra-arches
+facexlib
+transformers
+safetensors
